@@ -1,0 +1,92 @@
+MOVIE QUIZ RECOMMENDER - HOW ACCURACY IMPROVED WITH EACH ADDITION
+==============================================================================
+
+SUMMARY
+  Almost all of the improvement comes from the quiz itself: taste match
+  goes from about 0 (random or one-size-fits-all lists) to about 0.43.
+  Choosing informative pairs and shrinking the quality bonus each added a
+  small but real gain. The other two changes made no measurable
+  difference to accuracy and were kept for other reasons (see below).
+
+HOW THIS WAS MEASURED
+  500 simulated users each secretly love one movie. Their true taste is
+  that movie's vector in a hidden 64-dimension model the quiz never sees.
+  Each user answers 10 quiz questions, then gets 10 recommendations.
+  Every stage is tested on exactly the same users.
+
+  Consistent user: always picks the film closer to their true taste.
+  Noisy user:      random noise added; roughly 16% of answers go 'wrong',
+                   which is closer to how real people answer.
+
+METRICS
+  Taste match: average similarity (cosine, -1 to 1) between the user's true
+               taste and the 10 recommendations. Higher is better.
+  Hits:        % of recommendations among the 50 movies (out of 2,886)
+               closest to the user's favourite. Higher is better.
+  Variety:     how many different movies were recommended across all
+               500 users. Higher = less one-size-fits-all.
+  (+/-) is the standard error; differences smaller than about 2x that
+  are within noise.
+
+RESULTS
+
+                                --- consistent users ---   ------ noisy users ------ 
+Stage                                  Match   Hits   Var          Match   Hits   Var
+-------------------------------------------------------------------------------------
+0. No system (random movies)     0.002+/-0.00   1.8%  2370    0.002+/-0.00   1.8%  2370
+1. Best-rated films (no quiz)   -0.024+/-0.01   1.2%    11   -0.024+/-0.01   1.2%    11
+2. + Quiz with taste vectors     0.439+/-0.01  14.2%  1279    0.401+/-0.01  11.3%  1432
+3. + Informative pair choice     0.444+/-0.01  13.6%   982    0.427+/-0.01  12.2%  1074
+4. + 16 dims instead of 32       0.434+/-0.01  13.1%  1046    0.420+/-0.01  13.1%  1116
+5. + Smaller quality bonus       0.448+/-0.01  14.6%  1138    0.432+/-0.01  14.2%  1251
+6. + 70/30 blend (FINAL)         0.446+/-0.01  13.9%  1171    0.432+/-0.01  13.2%  1261
+
+
+STEP-BY-STEP CHANGE (noisy users, the realistic case)
+  Each change is compared user-by-user against the previous stage (a
+  paired comparison, much more precise than comparing the averages above).
+  REAL GAIN / REAL LOSS = the change is more than 2 standard errors from
+  zero; otherwise it is reported as WITHIN NOISE.
+
+0. No system (random movies)
+    Floor: what you'd get by picking 10 movies at random.
+
+1. Best-rated films (no quiz)
+    -> match -0.026 (+/-0.014), hits -0.6 pts   [WITHIN NOISE]
+    Non-personal baseline: everyone gets the same top-rated list.
+
+2. + Quiz with taste vectors
+    -> match +0.425 (+/-0.014), hits +10.1 pts   [REAL GAIN]
+    Learn a taste vector from 10 answers (Bradley-Terry / logistic
+    regression), with questions picked as random pairs.
+
+3. + Informative pair choice
+    -> match +0.025 (+/-0.009), hits +0.9 pts   [REAL GAIN]
+    Ask the pair the model is most unsure about, from two very
+    different films. This was the first version actually built.
+
+4. + 16 dims instead of 32
+    -> match -0.007 (+/-0.007), hits +0.9 pts   [WITHIN NOISE]
+    Idea: fewer numbers to learn from only 10 answers. Result: no
+    measurable accuracy change; kept because it is simpler and
+    recommends a wider range of movies.
+
+5. + Smaller quality bonus
+    -> match +0.012 (+/-0.002), hits +1.1 pts   [REAL GAIN]
+    Quality bonus 0.10 -> 0.05, so it breaks ties instead of pulling
+    every list toward the same acclaimed classics.
+
+6. + 70/30 blend (FINAL)
+    -> match -0.000 (+/-0.003), hits -1.0 pts   [WITHIN NOISE]
+    Mix in 30% 'similar to the films you picked, unlike the
+    films you rejected'. No accuracy change; kept because it ties
+    each recommendation to a film the user chose (the 'because
+    you liked' line). This is the version main.py runs.
+
+CAVEATS
+  * The benchmark rewards taste match only. It cannot tell whether a film is
+    actually good, so it can't show the full value of the quality bonus,
+    which is why some bonus was kept rather than set to zero.
+  * Simulated users are a stand-in for real people. Use these numbers to
+    compare versions, not as a promise of real-world accuracy.
+  * Regenerate this file with:  python benchmark.py
